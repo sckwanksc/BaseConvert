@@ -1,0 +1,1821 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>進制轉換計數機 & 算式教學</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-light: #eff6ff;
+      --secondary: #7c3aed;
+      --secondary-light: #f5f3ff;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0f172a;
+      --success: #16a34a;
+      --success-bg: #f0fdf4;
+      --warning: #ea580c;
+      --warning-bg: #fff7ed;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      width: 100vw;
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 頂部全寬導航列 */
+    .header {
+      background: var(--accent);
+      color: white;
+      padding: 14px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header-left { display: flex; align-items: center; }
+    .header h1 { margin: 0; font-size: 1.45rem; letter-spacing: 0.5px; }
+    .mode-switch-bar { display: flex; gap: 10px; flex-wrap: wrap; }
+    .nav-btn {
+      background: rgba(255,255,255,0.12);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: 0.2s;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.25); }
+    .nav-btn.active { background: var(--primary); border-color: var(--primary); }
+
+    /* 畫面容器 */
+    .screen {
+      display: none;
+      flex: 1;
+      width: 100%;
+      padding: 24px 32px;
+    }
+    .screen.active { display: flex; flex-direction: column; }
+
+    /* Step Badge & Titles */
+    .step-badge {
+      display: inline-block;
+      background: var(--primary);
+      color: white;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 99px;
+      margin-bottom: 8px;
+    }
+    .step-title { font-size: 1.18rem; font-weight: 700; margin: 0 0 14px 0; color: var(--accent); }
+
+    /* ================= 畫面 0：首頁模式選擇 (2X2 形式四宮格佈局) ================= */
+    .home-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 10px 0;
+    }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+      margin-top: 20px;
+    }
+    @media (max-width: 768px) { .mode-grid { grid-template-columns: 1fr; } }
+    .mode-card {
+      background: var(--card);
+      border: 3px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 28px 26px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.25s;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .mode-card:hover {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      transform: translateY(-5px);
+      box-shadow: 0 16px 32px rgba(37,99,235,0.15);
+    }
+    .mode-icon { font-size: 3.2rem; margin-bottom: 12px; }
+    .mode-card h2 { margin: 0 0 8px 0; font-size: 1.35rem; color: var(--accent); }
+    .mode-card p { margin: 0; color: var(--muted); font-size: 0.95rem; line-height: 1.55; }
+
+    /* ================= 通用雙欄與卡片佈局 ================= */
+    .calc-full-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.95fr;
+      gap: 28px;
+      flex: 1;
+      align-items: stretch;
+    }
+    @media (max-width: 980px) { .calc-full-grid { grid-template-columns: 1fr; } }
+
+    .panel-card {
+      background: var(--card);
+      border-radius: 18px;
+      padding: 24px 28px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.05);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 選擇進制按鈕列 */
+    .selector-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+    .pill-btn {
+      padding: 13px 12px;
+      border: 2px solid #cbd5e1;
+      background: white;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--text);
+      transition: 0.2s;
+      text-align: center;
+    }
+    .pill-btn:hover { border-color: #94a3b8; background: #f8fafc; }
+    .pill-btn.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+
+    /* 當前輸入顯示屏 */
+    .active-input-display {
+      background: #0f172a;
+      color: white;
+      border-radius: 14px;
+      padding: 18px 22px;
+      margin-bottom: 20px;
+    }
+    .active-input-label { font-size: 0.9rem; font-weight: 600; color: #93c5fd; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .active-input-val {
+      font-size: 2.5rem;
+      font-weight: 700;
+      font-family: 'Courier New', monospace;
+      color: #ffffff;
+      margin-top: 8px;
+      word-break: break-all;
+      letter-spacing: 1px;
+    }
+
+    /* 即時轉換三欄卡片 */
+    .result-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: auto;
+    }
+    @media (max-width: 640px) { .result-cards-grid { grid-template-columns: 1fr; } }
+    .res-card {
+      background: var(--success-bg);
+      border: 2px solid #bbf7d0;
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .res-card .lbl { font-size: 0.85rem; font-weight: 700; color: #166534; margin-bottom: 6px; }
+    .res-card .val { font-size: 1.45rem; font-weight: 700; font-family: 'Courier New', monospace; color: var(--success); word-break: break-all; }
+
+    /* 寬版鍵盤 */
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      flex: 1;
+    }
+    .key {
+      padding: 14px 8px;
+      font-size: 1.3rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      background: #e2e8f0;
+      color: var(--text);
+      transition: 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .key:hover:not(:disabled) { background: #cbd5e1; transform: translateY(-2px); }
+    .key.kb-pressed { transform: scale(0.95); filter: brightness(0.9); }
+    .key:disabled { opacity: 0.25; cursor: not-allowed; }
+    .key.hex-key { background: #e0e7ff; color: #3730a3; }
+    .key.action-key {
+      background: #fee2e2;
+      color: #b91c1c;
+      font-size: 0.92rem;
+      white-space: nowrap;
+      padding: 14px 6px;
+    }
+    .key.op-key { background: #fef3c7; color: #b45309; font-size: 1.3rem; border: 2px solid #fcd34d; white-space: nowrap; }
+    .key.eq-key { grid-column: span 2; background: var(--success); color: white; font-size: 1.15rem; }
+    .key.jump-key { grid-column: span 2; background: var(--secondary); color: white; font-size: 1.05rem; }
+
+    /* 鍵盤快捷鍵提示條 */
+    .kb-hint-bar {
+      margin-top: 14px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .kb-tag {
+      display: inline-block;
+      background: #e2e8f0;
+      color: var(--accent);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-weight: 700;
+      margin: 0 2px;
+    }
+
+    /* ================= 畫面 2 & 畫面 4：教學黑板與步驟樣式 ================= */
+    .tutorial-full-grid {
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      gap: 28px;
+      flex: 1;
+      align-items: stretch;
+    }
+    @media (max-width: 1024px) { .tutorial-full-grid { grid-template-columns: 1fr; } }
+
+    .method-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .tut-input-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .tut-input-field {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 1.4rem;
+      font-family: 'Courier New', monospace;
+      font-weight: 700;
+      border: 2px solid var(--primary);
+      border-radius: 12px;
+      outline: none;
+      background: #f8fafc;
+    }
+    .quick-samples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+    .sample-chip {
+      background: #e2e8f0;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 99px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .sample-chip:hover { background: #cbd5e1; }
+    .error-msg {
+      color: var(--danger);
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    .board-panel {
+      background: var(--card);
+      border-radius: 18px;
+      padding: 28px 32px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.05);
+      display: flex;
+      flex-direction: column;
+      overflow-x: auto;
+    }
+    .formula-box {
+      background: var(--primary-light);
+      border-left: 6px solid var(--primary);
+      padding: 16px 20px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+    .step-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 18px 0;
+      font-family: 'Courier New', monospace;
+      font-size: 1.15rem;
+    }
+    .step-table th, .step-table td {
+      border: 2px solid #cbd5e1;
+      padding: 10px 14px;
+      text-align: center;
+    }
+    .step-table th {
+      background: #f1f5f9;
+      font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+      font-size: 0.95rem;
+      color: var(--accent);
+    }
+    .highlight-rem { color: var(--warning); font-weight: 700; font-size: 1.25rem; }
+    .final-answer-banner {
+      margin-top: auto;
+      background: var(--success-bg);
+      border: 2px solid #86efac;
+      padding: 16px 22px;
+      border-radius: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .highlight-ans { color: var(--success); font-weight: 800; font-size: 1.55rem; font-family: 'Courier New', monospace; }
+    .bit-groups-container { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0 24px 0; }
+    .bit-group {
+      flex: 1;
+      min-width: 160px;
+      border: 2px solid var(--primary);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      background: #f8fafc;
+    }
+
+    /* 二補碼教學步驟卡片 */
+    .twos-step-card {
+      border: 2px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 14px;
+      background: #f8fafc;
+    }
+    .twos-step-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .twos-step-title { font-weight: 800; font-size: 1.05rem; color: var(--accent); }
+    .bit-boxes-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 10px 0;
+    }
+    .bit-cell {
+      width: 48px;
+      padding: 8px 4px;
+      border-radius: 8px;
+      border: 2px solid #cbd5e1;
+      background: white;
+      text-align: center;
+      font-family: 'Courier New', monospace;
+    }
+    .bit-cell.msb {
+      border-color: #f59e0b;
+      background: #fffbeb;
+    }
+    .bit-cell.inverted {
+      border-color: var(--secondary);
+      background: var(--secondary-light);
+      color: var(--secondary);
+    }
+    .bit-cell.final-bit {
+      border-color: var(--success);
+      background: var(--success-bg);
+      color: var(--success);
+    }
+    .bit-cell .b-idx { font-size: 0.7rem; color: var(--muted); font-family: 'Segoe UI', sans-serif; display: block; }
+    .bit-cell .b-val { font-size: 1.35rem; font-weight: 800; }
+
+    /* ================= 畫面 3：進制加減運算專屬樣式 ================= */
+    .expr-slots-row {
+      display: grid;
+      grid-template-columns: 1fr 90px 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+      align-items: stretch;
+    }
+    .slot-box {
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px 16px;
+      cursor: pointer;
+      transition: 0.2s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .slot-box.active {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
+    }
+    .slot-lbl { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+    .slot-box.active .slot-lbl { color: var(--primary); }
+    .slot-val {
+      font-size: 1.75rem;
+      font-weight: 700;
+      font-family: 'Courier New', monospace;
+      color: var(--accent);
+      margin-top: 6px;
+      word-break: break-all;
+    }
+    .op-slot-box {
+      background: var(--warning-bg);
+      border: 2px solid #fdba74;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .op-slot-val { font-size: 2.2rem; font-weight: 800; color: var(--warning); }
+
+    .arith-header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .carry-toggle-btn {
+      background: #e0e7ff;
+      color: #1e40af;
+      border: 2px solid #93c5fd;
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .carry-toggle-btn.active {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #f59e0b;
+    }
+
+    .arith-answer-panel {
+      background: #0f172a;
+      color: white;
+      border-radius: 16px;
+      padding: 18px 22px;
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .arith-main-ans {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.15);
+      padding-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .arith-ans-val {
+      font-size: 2.1rem;
+      font-weight: 800;
+      font-family: 'Courier New', monospace;
+      color: #4ade80;
+    }
+    .vertical-math-box {
+      background: rgba(255,255,255,0.06);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .v-calc-table {
+      border-collapse: collapse;
+      font-family: 'Courier New', monospace;
+      margin: 0 auto;
+    }
+    .v-calc-table td {
+      min-width: 38px;
+      padding: 3px 6px;
+      text-align: center;
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .v-calc-table tr.mark-row td {
+      font-size: 0.78rem;
+      font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+      padding-bottom: 2px;
+      height: 26px;
+      vertical-align: bottom;
+    }
+    .carry-badge {
+      display: inline-block;
+      background: rgba(250, 204, 21, 0.2);
+      color: #fde047;
+      border: 1px solid #facc15;
+      border-radius: 6px;
+      padding: 1px 5px;
+      font-weight: 800;
+      font-size: 0.75rem;
+      white-space: nowrap;
+    }
+    .borrow-badge {
+      display: inline-block;
+      background: rgba(251, 146, 60, 0.22);
+      color: #fdba74;
+      border: 1px solid #fb923c;
+      border-radius: 6px;
+      padding: 1px 5px;
+      font-weight: 800;
+      font-size: 0.72rem;
+      white-space: nowrap;
+    }
+    .v-calc-table tr.subtrahend-row td {
+      border-bottom: 3px solid #94a3b8;
+      padding-bottom: 6px;
+    }
+    .v-calc-table tr.ans-row td {
+      color: #4ade80;
+      font-weight: 800;
+      padding-top: 6px;
+    }
+    .step-log-list {
+      margin: 6px 0 0 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: #e2e8f0;
+      line-height: 1.55;
+      max-height: 155px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部全寬導航列 -->
+  <div class="header">
+    <div class="header-left">
+      <h1>進制轉換計數機 & 算式教學</h1>
+    </div>
+    <div class="mode-switch-bar">
+      <button class="nav-btn active" id="nav-home" onclick="switchScreen('home')">🏠 模式選擇首頁</button>
+      <button class="nav-btn" id="nav-calc" onclick="switchScreen('calc')">1️⃣ 轉換計算器</button>
+      <button class="nav-btn" id="nav-tutorial" onclick="switchScreen('tutorial')">2️⃣ 數式轉換步驟</button>
+      <button class="nav-btn" id="nav-arith" onclick="switchScreen('arith')">3️⃣ 進制加減</button>
+      <button class="nav-btn" id="nav-twos" onclick="switchScreen('twos')">4️⃣ 二補碼轉換器</button>
+    </div>
+  </div>
+
+  <!-- 畫面 0：先選擇模式（2X2 四宮格排列） -->
+  <div id="screen-home" class="screen active">
+    <div class="home-wrapper">
+      <div style="text-align: center; margin-bottom: 10px;">
+        <span class="step-badge">STEP 1：選擇工作模式</span>
+        <h2 style="font-size: 1.8rem; margin: 6px 0;">請先選擇你要使用的功能模式</h2>
+        <p style="color: var(--muted); font-size: 1.05rem; margin: 0;">全寬度橫向佈局，支援滑鼠點擊與電腦實體鍵盤直接輸入。</p>
+      </div>
+
+      <div class="mode-grid">
+        <!-- 1. 轉換計算器 -->
+        <div class="mode-card" onclick="switchScreen('calc')">
+          <div class="mode-icon">🧮</div>
+          <h2>1. 轉換計算器</h2>
+          <p>先選擇你要輸入的進制（2 / 10 / 16 進制），再透過螢幕或電腦鍵盤輸入數值，即時同步轉換為其餘進制。</p>
+        </div>
+
+        <!-- 2. 數式轉換步驟 -->
+        <div class="mode-card" onclick="switchScreen('tutorial')">
+          <div class="mode-icon">📖</div>
+          <h2>2. 數式轉換步驟</h2>
+          <p>切換進制時自動預設為 0，直接打字即可即時展開「短除法」、「位值權重展開」或「8421 分組法」詳細步驟。</p>
+        </div>
+
+        <!-- 3. 進制加減 -->
+        <div class="mode-card" onclick="switchScreen('arith')">
+          <div class="mode-icon">➕➖</div>
+          <h2>3. 進制加減</h2>
+          <p>先選擇運算進制（切換時自動歸零），輸入兩個數值與加減號，展示逐位「進位 / 借位」直式標記與運算解析。</p>
+        </div>
+
+        <!-- 4. 二補碼轉換器 -->
+        <div class="mode-card" onclick="switchScreen('twos')">
+          <div class="mode-icon">🔄</div>
+          <h2>4. 二補碼轉換器</h2>
+          <p>支援 4-bit 及 8-bit 有號整數轉換，逐步圖解「原碼 ➔ 一補碼（位元反轉）➔ 二補碼（加 1）」完整過程與教學解說。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 畫面 1：轉換計算器模式 -->
+  <div id="screen-calc" class="screen">
+    <div class="calc-full-grid">
+      <div class="panel-card">
+        <span class="step-badge" style="align-self: flex-start;">STEP 1：選擇要輸入的進制</span>
+        <h3 class="step-title">請先點選你要輸入哪一種進制：</h3>
+        <div class="selector-group">
+          <button class="pill-btn active" id="calc-base-10" onclick="selectCalcBase(10)">DEC 十進制<br><small style="font-weight:500;">(0 - 9)</small></button>
+          <button class="pill-btn" id="calc-base-2" onclick="selectCalcBase(2)">BIN 二進制<br><small style="font-weight:500;">(0 - 1)</small></button>
+          <button class="pill-btn" id="calc-base-16" onclick="selectCalcBase(16)">HEX 十六進制<br><small style="font-weight:500;">(0-9, A-F)</small></button>
+        </div>
+
+        <span class="step-badge" style="align-self: flex-start;">STEP 2：檢視輸入與即時轉換</span>
+        <div class="active-input-display">
+          <div class="active-input-label">
+            <span id="calc-input-title">當前輸入模式：十進制 (Base 10)</span>
+            <span id="calc-input-hint">可使用字元: 0 - 9</span>
+          </div>
+          <div class="active-input-val" id="calc-current-str">0</div>
+        </div>
+
+        <div style="font-size: 0.95rem; font-weight: 700; color: var(--muted); margin-bottom: 10px;">⚡ 三種進制即時同步結果：</div>
+        <div class="result-cards-grid">
+          <div class="res-card">
+            <span class="lbl">DEC 十進制 (Base 10)</span>
+            <span class="val" id="res-10">0</span>
+          </div>
+          <div class="res-card">
+            <span class="lbl">BIN 二進制 (Base 2)</span>
+            <span class="val" id="res-2">0</span>
+          </div>
+          <div class="res-card">
+            <span class="lbl">HEX 十六進制 (Base 16)</span>
+            <span class="val" id="res-16">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <span class="step-badge" style="align-self: flex-start;">專屬智能鍵盤（支援電腦鍵盤直接輸入）</span>
+        <h3 class="step-title">請點擊按鍵或用電腦鍵盤輸入數值：</h3>
+        <div class="keypad" id="calc-keypad">
+          <button class="key hex-key" data-key="A" onclick="pressCalcKey('A')">A</button>
+          <button class="key hex-key" data-key="B" onclick="pressCalcKey('B')">B</button>
+          <button class="key hex-key" data-key="C" onclick="pressCalcKey('C')">C</button>
+          <button class="key action-key" data-key="ESCAPE" onclick="clearCalc()">AC 全部清零</button>
+
+          <button class="key hex-key" data-key="D" onclick="pressCalcKey('D')">D</button>
+          <button class="key hex-key" data-key="E" onclick="pressCalcKey('E')">E</button>
+          <button class="key hex-key" data-key="F" onclick="pressCalcKey('F')">F</button>
+          <button class="key action-key" data-key="BACKSPACE" onclick="backspaceCalc()">⌫ 退格</button>
+
+          <button class="key" data-key="7" onclick="pressCalcKey('7')">7</button>
+          <button class="key" data-key="8" onclick="pressCalcKey('8')">8</button>
+          <button class="key" data-key="9" onclick="pressCalcKey('9')">9</button>
+          <button class="key" data-key="0" onclick="pressCalcKey('0')">0</button>
+
+          <button class="key" data-key="4" onclick="pressCalcKey('4')">4</button>
+          <button class="key" data-key="5" onclick="pressCalcKey('5')">5</button>
+          <button class="key" data-key="6" onclick="pressCalcKey('6')">6</button>
+          <button class="key" data-key="1" onclick="pressCalcKey('1')">1</button>
+
+          <button class="key" data-key="2" onclick="pressCalcKey('2')">2</button>
+          <button class="key" data-key="3" onclick="pressCalcKey('3')">3</button>
+          <button class="key jump-key" onclick="jumpToTutorialFromCalc()">📖 查看此數值的轉換算式 ➔</button>
+        </div>
+        <div class="kb-hint-bar">
+          ⌨️ <strong>鍵盤快捷鍵：</strong> 直接按 <span class="kb-tag">0~9</span> <span class="kb-tag">A~F</span> 輸入數值 ｜ <span class="kb-tag">Backspace</span> 退格 ｜ <span class="kb-tag">Esc</span> 或 <span class="kb-tag">Del</span> 全部清零
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 畫面 2：數式轉換步驟模式 -->
+  <div id="screen-tutorial" class="screen">
+    <div class="tutorial-full-grid">
+      <div class="panel-card">
+        <span class="step-badge" style="align-self: flex-start;">STEP 1：選擇轉換方向</span>
+        <h3 class="step-title">你想學習哪一種進制轉換？</h3>
+        <div class="method-grid">
+          <button class="pill-btn active" onclick="selectTutMethod('dec2bin', this)">10 進制 ➔ 2 進制</button>
+          <button class="pill-btn" onclick="selectTutMethod('bin2dec', this)">2 進制 ➔ 10 進制</button>
+          <button class="pill-btn" onclick="selectTutMethod('dec2hex', this)">10 進制 ➔ 16 進制</button>
+          <button class="pill-btn" onclick="selectTutMethod('hex2dec', this)">16 進制 ➔ 10 進制</button>
+          <button class="pill-btn" onclick="selectTutMethod('bin2hex', this)">2 進制 ➔ 16 進制</button>
+          <button class="pill-btn" onclick="selectTutMethod('hex2bin', this)">16 進制 ➔ 2 進制</button>
+        </div>
+
+        <span class="step-badge" style="align-self: flex-start;">STEP 2：輸入要轉換的數值</span>
+        <h3 class="step-title" id="tut-prompt-title">請輸入「十進制 (0 - 9)」數值：</h3>
+
+        <div class="tut-input-box">
+          <input type="text" id="tut-raw-input" class="tut-input-field" value="0" oninput="validateAndRenderTutorial()">
+          <div class="error-msg" id="tut-error">⚠️ 輸入格式不正確！請檢查是否符合該進制的有效字元。</div>
+        </div>
+
+        <div style="margin-top: 8px;">
+          <div style="font-size: 0.85rem; font-weight: 700; color: var(--muted); margin-bottom: 8px;">💡 點擊快速測試範例數值：</div>
+          <div class="quick-samples" id="sample-chips-box"></div>
+        </div>
+      </div>
+
+      <div class="board-panel">
+        <span class="step-badge" style="align-self: flex-start;">STEP 3：逐步算式拆解與原理</span>
+        <div id="tutorial-steps-output" style="flex: 1; display: flex; flex-direction: column;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 畫面 3：進制加減運算模式 -->
+  <div id="screen-arith" class="screen">
+    <div class="calc-full-grid">
+      <div class="panel-card">
+        <span class="step-badge" style="align-self: flex-start;">STEP 1：選擇運算進制（點選後自動歸零）</span>
+        <h3 class="step-title">請先選擇你要在哪一種進制下進行加減運算：</h3>
+        <div class="selector-group">
+          <button class="pill-btn active" id="arith-base-2" onclick="selectArithBase(2)">BIN 二進制運算<br><small style="font-weight:500;">(逢 2 進 1 / 借 1 當 2)</small></button>
+          <button class="pill-btn" id="arith-base-10" onclick="selectArithBase(10)">DEC 十進制運算<br><small style="font-weight:500;">(逢 10 進 1 / 借 1 當 10)</small></button>
+          <button class="pill-btn" id="arith-base-16" onclick="selectArithBase(16)">HEX 十六進制運算<br><small style="font-weight:500;">(逢 16 進 1 / 借 1 當 16)</small></button>
+        </div>
+
+        <span class="step-badge" style="align-self: flex-start;">STEP 2：輸入兩個數值與加減號</span>
+        <p style="margin: 0 0 10px 0; font-size: 0.9rem; color: var(--muted);">💡 可直接用電腦鍵盤打字輸入，按 <span class="kb-tag">+</span> 或 <span class="kb-tag">-</span> 自動跳至第二數值，按 <span class="kb-tag">Enter</span> 計算答案：</p>
+
+        <div class="expr-slots-row">
+          <div class="slot-box active" id="slot-num1" onclick="setActiveSlot(1)">
+            <span class="slot-lbl" id="slot1-lbl">第一數值 (BIN) ✍️ 輸入中</span>
+            <div class="slot-val" id="arith-val1">0</div>
+          </div>
+
+          <div class="op-slot-box" onclick="toggleArithOp()" title="點擊切換加號或減號">
+            <span style="font-size:0.75rem; font-weight:700; color:#9a3412;">運算符</span>
+            <div class="op-slot-val" id="arith-op">＋</div>
+          </div>
+
+          <div class="slot-box" id="slot-num2" onclick="setActiveSlot(2)">
+            <span class="slot-lbl" id="slot2-lbl">第二數值 (BIN)</span>
+            <div class="slot-val" id="arith-val2">0</div>
+          </div>
+        </div>
+
+        <div class="arith-header-bar">
+          <span class="step-badge" style="margin-bottom:0; background: var(--success);">STEP 3：運算結果與直式進位 / 借位解析</span>
+          <button class="carry-toggle-btn active" id="carry-toggle-btn" onclick="toggleCarryMarks()">
+            👁️ 顯示進位/借位標記：開啟
+          </button>
+        </div>
+        <div class="arith-answer-panel" id="arith-answer-panel"></div>
+      </div>
+
+      <div class="panel-card">
+        <span class="step-badge" style="align-self: flex-start;">進制運算計數機鍵盤（支援電腦鍵盤）</span>
+        <h3 class="step-title">輸入第 1 個數值 ➔ 按「＋ 或 －」➔ 輸入第 2 個數值 ➔ 按「＝」：</h3>
+        <div class="keypad" id="arith-keypad">
+          <button class="key hex-key" data-key="A" onclick="pressArithKey('A')">A</button>
+          <button class="key hex-key" data-key="B" onclick="pressArithKey('B')">B</button>
+          <button class="key hex-key" data-key="C" onclick="pressArithKey('C')">C</button>
+          <button class="key action-key" data-key="ESCAPE" onclick="clearArith()">AC 全部清零</button>
+
+          <button class="key hex-key" data-key="D" onclick="pressArithKey('D')">D</button>
+          <button class="key hex-key" data-key="E" onclick="pressArithKey('E')">E</button>
+          <button class="key hex-key" data-key="F" onclick="pressArithKey('F')">F</button>
+          <button class="key action-key" data-key="BACKSPACE" onclick="backspaceArith()">⌫ 退格</button>
+
+          <button class="key" data-key="7" onclick="pressArithKey('7')">7</button>
+          <button class="key" data-key="8" onclick="pressArithKey('8')">8</button>
+          <button class="key" data-key="9" onclick="pressArithKey('9')">9</button>
+          <button class="key op-key" data-key="+" onclick="chooseArithOp('+')">＋ 加</button>
+
+          <button class="key" data-key="4" onclick="pressArithKey('4')">4</button>
+          <button class="key" data-key="5" onclick="pressArithKey('5')">5</button>
+          <button class="key" data-key="6" onclick="pressArithKey('6')">6</button>
+          <button class="key op-key" data-key="-" onclick="chooseArithOp('-')">－ 減</button>
+
+          <button class="key" data-key="1" onclick="pressArithKey('1')">1</button>
+          <button class="key" data-key="2" onclick="pressArithKey('2')">2</button>
+          <button class="key" data-key="3" onclick="pressArithKey('3')">3</button>
+          <button class="key" data-key="0" onclick="pressArithKey('0')">0</button>
+
+          <button class="key" data-key="TAB" style="grid-column: span 2; background:#dbeafe; color:#1e40af; font-size:0.95rem;" onclick="switchSlotToggle()">🔄 切換：數值 1 / 數值 2</button>
+          <button class="key eq-key" data-key="ENTER" onclick="calculateArithAnswer()">＝ 計算並展示答案</button>
+        </div>
+        <div class="kb-hint-bar">
+          ⌨️ <strong>鍵盤快捷鍵：</strong> 按 <span class="kb-tag">0~9</span> <span class="kb-tag">A~F</span> 輸入 ｜ 按 <span class="kb-tag">+</span> <span class="kb-tag">-</span> 選加減並跳格 ｜ 按 <span class="kb-tag">Tab</span> 切換欄位 ｜ 按 <span class="kb-tag">Enter</span> 顯示答案 ｜ 按 <span class="kb-tag">Esc</span> 清零
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 畫面 4：二補碼轉換器 -->
+  <div id="screen-twos" class="screen">
+    <div class="tutorial-full-grid">
+      <div class="panel-card">
+        <span class="step-badge" style="align-self: flex-start;">STEP 1：選擇位元長度 (Bit Length)</span>
+        <h3 class="step-title">請選擇二補碼表示法的位元數：</h3>
+        <div class="method-grid" style="margin-bottom: 18px;">
+          <button class="pill-btn active" id="twos-bit-8" onclick="selectTwosBits(8)">8-bit (八位元)<br><small style="font-weight:500;">範圍: -128 ~ +127</small></button>
+          <button class="pill-btn" id="twos-bit-4" onclick="selectTwosBits(4)">4-bit (四位元)<br><small style="font-weight:500;">範圍: -8 ~ +7</small></button>
+        </div>
+
+        <span class="step-badge" style="align-self: flex-start;">STEP 2：選擇轉換方向</span>
+        <h3 class="step-title">你想進行哪一種二補碼轉換？</h3>
+        <div class="method-grid" style="margin-bottom: 18px;">
+          <button class="pill-btn active" id="twos-dir-dec2bin" onclick="selectTwosDir('dec2bin')">十進制整數 ➔ 二補碼<br><small style="font-weight:500;">(原碼 ➔ 一補碼 ➔ 二補碼)</small></button>
+          <button class="pill-btn" id="twos-dir-bin2dec" onclick="selectTwosDir('bin2dec')">二補碼 ➔ 十進制整數<br><small style="font-weight:500;">(逆推法 & 負權重法)</small></button>
+        </div>
+
+        <span class="step-badge" style="align-self: flex-start;">STEP 3：輸入要轉換的數值</span>
+        <h3 class="step-title" id="twos-prompt-title">請輸入十進制整數 (-128 ~ +127)：</h3>
+        <div class="tut-input-box">
+          <input type="text" id="twos-raw-input" class="tut-input-field" value="-42" oninput="validateAndRenderTwos()">
+          <div class="error-msg" id="twos-error"></div>
+        </div>
+
+        <div>
+          <div style="font-size: 0.85rem; font-weight: 700; color: var(--muted); margin-bottom: 8px;">💡 點擊快速測試正負數範例：</div>
+          <div class="quick-samples" id="twos-sample-box"></div>
+        </div>
+      </div>
+
+      <div class="board-panel">
+        <span class="step-badge" style="align-self: flex-start;">STEP 4：一補碼 ➔ 二補碼 逐步教學解說</span>
+        <div id="twos-steps-output" style="flex: 1; display: flex; flex-direction: column;"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  let currentScreen = 'home';
+
+  // 1. 轉換計算器狀態
+  let calcBase = 10;
+  let calcDecValue = 0;
+
+  // 2. 數式轉換步驟狀態 (預設值為 '0')
+  let tutMethod = 'dec2bin';
+  const methodMeta = {
+    dec2bin: { fromBase: 10, prompt: '請輸入「十進制 (0 - 9)」正整數：', regex: /^[0-9]+$/, samples: ['0', '25', '42', '156', '255'] },
+    bin2dec: { fromBase: 2,  prompt: '請輸入「二進制 (只限 0 和 1)」數值：', regex: /^[01]+$/, samples: ['0', '1011', '101010', '11001100', '11111111'] },
+    dec2hex: { fromBase: 10, prompt: '請輸入「十進制 (0 - 9)」正整數：', regex: /^[0-9]+$/, samples: ['0', '42', '165', '254', '4095'] },
+    hex2dec: { fromBase: 16, prompt: '請輸入「十六進制 (0-9, A-F)」數值：', regex: /^[0-9A-Fa-f]+$/, samples: ['0', '2A', '7F', 'B4', 'FF'] },
+    bin2hex: { fromBase: 2,  prompt: '請輸入「二進制 (只限 0 和 1)」數值：', regex: /^[01]+$/, samples: ['0', '101010', '11010110', '111100001010'] },
+    hex2bin: { fromBase: 16, prompt: '請輸入「十六進制 (0-9, A-F)」數值：', regex: /^[0-9A-Fa-f]+$/, samples: ['0', '2A', '3F', 'C9', '7E5'] }
+  };
+
+  // 3. 進制加減運算狀態
+  let arithBase = 2;
+  let arithStr1 = '0';
+  let arithStr2 = '0';
+  let arithOp = '+';
+  let activeSlot = 1;
+  let isAnswerShown = false;
+  let showCarryMarks = true;
+
+  // 4. 二補碼轉換器狀態
+  let twosBits = 8;
+  let twosDir = 'dec2bin';
+
+  function switchScreen(screenName) {
+    currentScreen = screenName;
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('screen-' + screenName).classList.add('active');
+    document.getElementById('nav-' + screenName).classList.add('active');
+
+    if (screenName === 'calc') {
+      updateKeypadByContainer('#calc-keypad', calcBase);
+      updateCalcDisplay();
+    } else if (screenName === 'tutorial') {
+      renderSampleChips();
+      const inp = document.getElementById('tut-raw-input');
+      inp.value = '0';
+      validateAndRenderTutorial();
+      setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    } else if (screenName === 'arith') {
+      updateKeypadByContainer('#arith-keypad', arithBase);
+      updateArithUI();
+    } else if (screenName === 'twos') {
+      updateTwosSamplesAndPrompt();
+      validateAndRenderTwos();
+      setTimeout(() => document.getElementById('twos-raw-input').focus(), 50);
+    }
+  }
+
+  function isValidCharForBase(char, base) {
+    const validChars = {
+      2: ['0', '1'],
+      10: ['0','1','2','3','4','5','6','7','8','9'],
+      16: ['0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F']
+    }[base];
+    return validChars.includes(char.toUpperCase());
+  }
+
+  function updateKeypadByContainer(containerSelector, base) {
+    document.querySelectorAll(containerSelector + ' .key').forEach(btn => {
+      const k = btn.getAttribute('data-key');
+      if (k && k.length === 1 && /^[0-9A-F]$/.test(k)) {
+        btn.disabled = !isValidCharForBase(k, base);
+      }
+    });
+  }
+
+  function flashButton(containerSelector, dataKey) {
+    const btn = document.querySelector(`${containerSelector} .key[data-key="${dataKey}"]`);
+    if (btn && !btn.disabled) {
+      btn.classList.add('kb-pressed');
+      setTimeout(() => btn.classList.remove('kb-pressed'), 120);
+    }
+  }
+
+  // 全域實體鍵盤監聽
+  window.addEventListener('keydown', function(e) {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+      return;
+    }
+
+    const key = e.key.toUpperCase();
+
+    if (currentScreen === 'calc') {
+      if (/^[0-9A-F]$/.test(key)) {
+        if (isValidCharForBase(key, calcBase)) {
+          e.preventDefault();
+          flashButton('#calc-keypad', key);
+          pressCalcKey(key);
+        }
+      } else if (key === 'BACKSPACE') {
+        e.preventDefault();
+        flashButton('#calc-keypad', 'BACKSPACE');
+        backspaceCalc();
+      } else if (key === 'ESCAPE' || key === 'DELETE') {
+        e.preventDefault();
+        flashButton('#calc-keypad', 'ESCAPE');
+        clearCalc();
+      }
+    } else if (currentScreen === 'arith') {
+      if (/^[0-9A-F]$/.test(key)) {
+        if (isValidCharForBase(key, arithBase)) {
+          e.preventDefault();
+          flashButton('#arith-keypad', key);
+          pressArithKey(key);
+        }
+      } else if (key === '+' || key === '-') {
+        e.preventDefault();
+        flashButton('#arith-keypad', key);
+        chooseArithOp(key);
+      } else if (key === 'ENTER' || key === '=') {
+        e.preventDefault();
+        flashButton('#arith-keypad', 'ENTER');
+        calculateArithAnswer();
+      } else if (key === 'BACKSPACE') {
+        e.preventDefault();
+        flashButton('#arith-keypad', 'BACKSPACE');
+        backspaceArith();
+      } else if (key === 'ESCAPE' || key === 'DELETE') {
+        e.preventDefault();
+        flashButton('#arith-keypad', 'ESCAPE');
+        clearArith();
+      } else if (key === 'TAB') {
+        e.preventDefault();
+        flashButton('#arith-keypad', 'TAB');
+        switchSlotToggle();
+      }
+    }
+  });
+
+  // ================= 畫面 1：轉換計算器邏輯 =================
+  function selectCalcBase(base) {
+    calcBase = base;
+    [10, 2, 16].forEach(b => {
+      document.getElementById('calc-base-' + b).classList.toggle('active', b === base);
+    });
+    const titles = {
+      10: ['當前輸入模式：十進制 (Base 10)', '可使用字元: 0 - 9'],
+      2:  ['當前輸入模式：二進制 (Base 2)', '可使用字元: 0, 1'],
+      16: ['當前輸入模式：十六進制 (Base 16)', '可使用字元: 0 - 9, A - F']
+    };
+    document.getElementById('calc-input-title').textContent = titles[base][0];
+    document.getElementById('calc-input-hint').textContent = titles[base][1];
+    calcDecValue = 0;
+    updateKeypadByContainer('#calc-keypad', calcBase);
+    updateCalcDisplay();
+  }
+
+  function updateCalcDisplay() {
+    document.getElementById('calc-current-str').textContent = calcDecValue.toString(calcBase).toUpperCase();
+    document.getElementById('res-10').textContent = calcDecValue.toString(10);
+    document.getElementById('res-2').textContent = calcDecValue.toString(2);
+    document.getElementById('res-16').textContent = calcDecValue.toString(16).toUpperCase();
+  }
+
+  function pressCalcKey(char) {
+    if (!isValidCharForBase(char, calcBase)) return;
+    let curStr = calcDecValue === 0 ? '' : calcDecValue.toString(calcBase).toUpperCase();
+    let nextVal = parseInt(curStr + char, calcBase);
+    if (nextVal <= 65535) {
+      calcDecValue = nextVal;
+      updateCalcDisplay();
+    }
+  }
+
+  function clearCalc() {
+    calcDecValue = 0;
+    updateCalcDisplay();
+  }
+
+  function backspaceCalc() {
+    let curStr = calcDecValue.toString(calcBase).slice(0, -1);
+    calcDecValue = curStr === '' ? 0 : parseInt(curStr, calcBase);
+    updateCalcDisplay();
+  }
+
+  function jumpToTutorialFromCalc() {
+    let targetMethod = calcBase === 10 ? 'dec2bin' : (calcBase === 2 ? 'bin2dec' : 'hex2dec');
+    switchScreen('tutorial');
+    const btns = document.querySelectorAll('#screen-tutorial .pill-btn');
+    const idxMap = { dec2bin: 0, bin2dec: 1, dec2hex: 2, hex2dec: 3, bin2hex: 4, hex2bin: 5 };
+    selectTutMethod(targetMethod, btns[idxMap[targetMethod]]);
+    const inp = document.getElementById('tut-raw-input');
+    inp.value = calcDecValue.toString(calcBase).toUpperCase();
+    validateAndRenderTutorial();
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  }
+
+  // ================= 畫面 2：數式轉換步驟邏輯 =================
+  function selectTutMethod(method, btnElement) {
+    tutMethod = method;
+    document.querySelectorAll('#screen-tutorial .pill-btn').forEach(b => b.classList.remove('active'));
+    btnElement.classList.add('active');
+
+    const meta = methodMeta[method];
+    document.getElementById('tut-prompt-title').textContent = meta.prompt;
+
+    const inp = document.getElementById('tut-raw-input');
+    inp.value = '0';
+    renderSampleChips();
+    validateAndRenderTutorial();
+
+    setTimeout(() => {
+      inp.focus();
+      inp.select();
+    }, 50);
+  }
+
+  function renderSampleChips() {
+    const meta = methodMeta[tutMethod];
+    const box = document.getElementById('sample-chips-box');
+    box.innerHTML = meta.samples.map(s =>
+      `<button class="sample-chip" onclick="applySample('${s}')">${s}</button>`
+    ).join('');
+  }
+
+  function applySample(val) {
+    const inp = document.getElementById('tut-raw-input');
+    inp.value = val;
+    validateAndRenderTutorial();
+    inp.focus();
+    inp.select();
+  }
+
+  function validateAndRenderTutorial() {
+    const raw = document.getElementById('tut-raw-input').value.trim().toUpperCase();
+    const meta = methodMeta[tutMethod];
+    const errEl = document.getElementById('tut-error');
+    const outEl = document.getElementById('tutorial-steps-output');
+
+    if (!raw || !meta.regex.test(raw)) {
+      errEl.style.display = 'block';
+      errEl.textContent = '⚠️ 輸入格式不正確！請確認輸入的字元符合所選進制。';
+      outEl.innerHTML = `<div class="formula-box">👈 請先在左側輸入有效的數值，這裡會即時顯示詳細算式步驟。</div>`;
+      return;
+    }
+
+    const decVal = parseInt(raw, meta.fromBase);
+    if (decVal > 65535) {
+      errEl.textContent = '⚠️ 數值過大！請輸入 65535 (16-bit) 以內的數值以便清楚展示算式。';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    errEl.style.display = 'none';
+    renderSteps(decVal, raw);
+  }
+
+  function renderSteps(n, rawInput) {
+    const outEl = document.getElementById('tutorial-steps-output');
+    const binStr = n.toString(2);
+    const hexStr = n.toString(16).toUpperCase();
+
+    if (tutMethod === 'dec2bin') {
+      let rows = '', temp = n;
+      if (temp === 0) {
+        rows = `<tr><td>0 ÷ 2</td><td>0</td><td class="highlight-rem">0</td></tr>`;
+      } else {
+        while (temp > 0) {
+          let q = Math.floor(temp / 2), r = temp % 2;
+          rows += `<tr><td>${temp} ÷ 2</td><td>${q}</td><td class="highlight-rem">${r}</td></tr>`;
+          temp = q;
+        }
+      }
+      outEl.innerHTML = `
+        <div class="formula-box">
+          <strong>📌 短除法原則（10 進制 ➔ 2 進制）：</strong><br>
+          將十進制數值 <strong>${n}</strong> 不斷除以 <strong>2</strong>，記錄每次的餘數（0 或 1），直到商數為 0，最後將餘數<strong>「由下往上 ⬆️」</strong>排列。
+        </div>
+        <table class="step-table">
+          <tr><th>除法算式</th><th>商數 (Quotient)</th><th>餘數 (Remainder) ⬆️</th></tr>
+          ${rows}
+        </table>
+        <div class="final-answer-banner">
+          <span>⬆️ 將餘數由下往上讀取：</span>
+          <span class="highlight-ans">${n}<sub>(10)</sub> = ${binStr}<sub>(2)</sub></span>
+        </div>
+      `;
+    } else if (tutMethod === 'bin2dec') {
+      const digits = rawInput.split('');
+      const len = digits.length;
+      let headers = '', weights = '', bits = '', terms = [];
+      digits.forEach((d, i) => {
+        const p = len - 1 - i;
+        headers += `<th>2<sup>${p}</sup></th>`;
+        weights += `<td>${Math.pow(2, p)}</td>`;
+        bits += `<td class="highlight-rem">${d}</td>`;
+        terms.push(`(${d} × ${Math.pow(2, p)})`);
+      });
+      outEl.innerHTML = `
+        <div class="formula-box">
+          <strong>📌 位值權重展開法（2 進制 ➔ 10 進制）：</strong><br>
+          由右至左標示每個位元的權重（2<sup>0</sup>, 2<sup>1</sup>, 2<sup>2</sup>...），再將每個位元乘以對應權重後加總。
+        </div>
+        <table class="step-table">
+          <tr><th>次方位置</th>${headers}</tr>
+          <tr><th>位值權重</th>${weights}</tr>
+          <tr><th>輸入位元</th>${bits}</tr>
+        </table>
+        <p style="font-size:1.1rem; margin: 8px 0 20px 0;"><strong>展開算式：</strong> ${terms.join(' + ')}</p>
+        <div class="final-answer-banner">
+          <span>加總計算結果：</span>
+          <span class="highlight-ans">${rawInput}<sub>(2)</sub> = ${n}<sub>(10)</sub></span>
+        </div>
+      `;
+    } else if (tutMethod === 'dec2hex') {
+      const hexMap = '0123456789ABCDEF';
+      let rows = '', temp = n;
+      if (temp === 0) {
+        rows = `<tr><td>0 ÷ 16</td><td>0</td><td>0</td><td class="highlight-rem">0</td></tr>`;
+      } else {
+        while (temp > 0) {
+          let q = Math.floor(temp / 16), r = temp % 16;
+          rows += `<tr><td>${temp} ÷ 16</td><td>${q}</td><td>${r}</td><td class="highlight-rem">${hexMap[r]}</td></tr>`;
+          temp = q;
+        }
+      }
+      outEl.innerHTML = `
+        <div class="formula-box">
+          <strong>📌 短除法原則（10 進制 ➔ 16 進制）：</strong><br>
+          將十進制數值 <strong>${n}</strong> 不斷除以 <strong>16</strong>，若餘數為 10~15 則轉換為英文字母 <strong>A~F</strong>，最後將餘數<strong>「由下往上 ⬆️」</strong>排列。
+        </div>
+        <table class="step-table">
+          <tr><th>除法算式</th><th>商數</th><th>十進制餘數</th><th>十六進制符號 ⬆️</th></tr>
+          ${rows}
+        </table>
+        <div class="final-answer-banner">
+          <span>⬆️ 將十六進制餘數由下往上讀取：</span>
+          <span class="highlight-ans">${n}<sub>(10)</sub> = ${hexStr}<sub>(16)</sub></span>
+        </div>
+      `;
+    } else if (tutMethod === 'hex2dec') {
+      const digits = rawInput.split('');
+      const len = digits.length;
+      let headers = '', bits = '', terms = [];
+      digits.forEach((d, i) => {
+        const p = len - 1 - i;
+        const val = parseInt(d, 16);
+        headers += `<th>16<sup>${p}</sup> (${Math.pow(16, p)})</th>`;
+        bits += `<td class="highlight-rem">${d} (即 ${val})</td>`;
+        terms.push(`(${val} × ${Math.pow(16, p)})`);
+      });
+      outEl.innerHTML = `
+        <div class="formula-box">
+          <strong>📌 位值權重展開法（16 進制 ➔ 10 進制）：</strong><br>
+          先將 A~F 轉換為對應十進制數值（A=10, B=11, C=12, D=13, E=14, F=15），再乘以對應位置的 16 次方權重後相加。
+        </div>
+        <table class="step-table">
+          <tr><th>位值權重</th>${headers}</tr>
+          <tr><th>輸入數碼</th>${bits}</tr>
+        </table>
+        <p style="font-size:1.1rem; margin: 8px 0 20px 0;"><strong>展開算式：</strong> ${terms.join(' + ')}</p>
+        <div class="final-answer-banner">
+          <span>加總計算結果：</span>
+          <span class="highlight-ans">${rawInput}<sub>(16)</sub> = ${n}<sub>(10)</sub></span>
+        </div>
+      `;
+    } else if (tutMethod === 'bin2hex') {
+      const padLen = Math.ceil(rawInput.length / 4) * 4;
+      const padded = rawInput.padStart(padLen, '0');
+      let groupsHtml = '';
+      for (let i = 0; i < padded.length; i += 4) {
+        const chunk = padded.slice(i, i + 4);
+        const decChunk = parseInt(chunk, 2);
+        const h = decChunk.toString(16).toUpperCase();
+        groupsHtml += `
+          <div class="bit-group">
+            <div style="font-size:0.9rem; color:var(--muted); font-weight:600;">權重 8 - 4 - 2 - 1</div>
+            <div style="font-size:1.7rem; font-family:monospace; font-weight:700; margin:8px 0; letter-spacing:3px;">${chunk}</div>
+            <div style="font-size:0.95rem; color:var(--text);">位值加總 = ${decChunk}</div>
+            <div style="color:var(--primary); font-weight:800; font-size:1.2rem; margin-top:6px;">⬇ 對應 16 進制：${h}</div>
+          </div>
+        `;
+      }
+      outEl.innerHTML = `
+        <div class="formula-box">
+          <strong>📌 4-bit 分組法（2 進制 ➔ 16 進制）：</strong><br>
+          由右至左每 <strong>4 個位元</strong>分為一組（最左邊不足 4 位則補 0），每組獨立用 <strong>8-4-2-1</strong> 權重相加，即可對應 1 個十六進制數碼！
+        </div>
+        <div class="bit-groups-container">${groupsHtml}</div>
+        <div class="final-answer-banner">
+          <span>合併各組結果：</span>
+          <span class="highlight-ans">${rawInput}<sub>(2)</sub> = ${hexStr}<sub>(16)</sub></span>
+        </div>
+      `;
+    } else if (tutMethod === 'hex2bin') {
+      const digits = rawInput.split('');
+      let groupsHtml = '';
+      let binParts = [];
+      digits.forEach(d => {
+        const val = parseInt(d, 16);
+        const chunk = val.toString(2).padStart(4, '0');
+        binParts.push(chunk);
+        groupsHtml += `
+          <div class="bit-group">
+            <div style="color:var(--primary); font-weight:800; font-size:1.3rem;">十六進制：${d} (即 ${val})</div>
+            <div style="font-size:0.9rem; color:var(--muted); margin:6px 0;">拆解為 8 - 4 - 2 - 1 組合</div>
+            <div style="font-size:1.7rem; font-family:monospace; font-weight:700; color:var(--success); letter-spacing:3px;">⬇ ${chunk}</div>
+          </div>
+        `;
+      });
+      outEl.innerHTML = `
+        <div class="formula-box">
+          <strong>📌 4-bit 拆解法（16 進制 ➔ 2 進制）：</strong><br>
+          將每一個十六進制數碼獨立拆解為 <strong>4 個二進制位元（8-4-2-1）</strong>，不足 4 位在左方補 0，最後順序拼合即可。
+        </div>
+        <div class="bit-groups-container">${groupsHtml}</div>
+        <div class="final-answer-banner">
+          <span>順序拼合結果：</span>
+          <span class="highlight-ans">${rawInput}<sub>(16)</sub> = ${binParts.join(' ')}<sub>(2)</sub></span>
+        </div>
+      `;
+    }
+  }
+
+  // ================= 畫面 3：進制加減運算邏輯 =================
+  function selectArithBase(base) {
+    arithBase = base;
+    [2, 10, 16].forEach(b => {
+      document.getElementById('arith-base-' + b).classList.toggle('active', b === base);
+    });
+    arithStr1 = '0';
+    arithStr2 = '0';
+    activeSlot = 1;
+    isAnswerShown = false;
+    updateKeypadByContainer('#arith-keypad', arithBase);
+    updateArithUI();
+  }
+
+  function setActiveSlot(slotNum) {
+    activeSlot = slotNum;
+    updateArithUI();
+  }
+
+  function switchSlotToggle() {
+    activeSlot = activeSlot === 1 ? 2 : 1;
+    updateArithUI();
+  }
+
+  function chooseArithOp(op) {
+    arithOp = op;
+    activeSlot = 2;
+    isAnswerShown = false;
+    updateArithUI();
+  }
+
+  function toggleArithOp() {
+    arithOp = arithOp === '+' ? '-' : '+';
+    isAnswerShown = false;
+    updateArithUI();
+  }
+
+  function toggleCarryMarks() {
+    showCarryMarks = !showCarryMarks;
+    const btn = document.getElementById('carry-toggle-btn');
+    btn.classList.toggle('active', showCarryMarks);
+    btn.textContent = showCarryMarks ? '👁️ 顯示進位/借位標記：開啟' : '👁️ 顯示進位/借位標記：關閉';
+    updateArithUI();
+  }
+
+  function pressArithKey(char) {
+    if (!isValidCharForBase(char, arithBase)) return;
+    let targetStr = activeSlot === 1 ? arithStr1 : arithStr2;
+    if (targetStr === '0') targetStr = '';
+    let nextStr = targetStr + char;
+    let nextVal = parseInt(nextStr || '0', arithBase);
+    if (nextVal <= 65535) {
+      if (activeSlot === 1) arithStr1 = nextStr || '0';
+      else arithStr2 = nextStr || '0';
+      isAnswerShown = false;
+      updateArithUI();
+    }
+  }
+
+  function backspaceArith() {
+    if (activeSlot === 1) {
+      arithStr1 = arithStr1.slice(0, -1) || '0';
+    } else {
+      arithStr2 = arithStr2.slice(0, -1) || '0';
+    }
+    isAnswerShown = false;
+    updateArithUI();
+  }
+
+  function clearArith() {
+    arithStr1 = '0';
+    arithStr2 = '0';
+    activeSlot = 1;
+    isAnswerShown = false;
+    updateArithUI();
+  }
+
+  function calculateArithAnswer() {
+    isAnswerShown = true;
+    updateArithUI();
+  }
+
+  function buildVerticalMathTable(s1, s2, op, base, isNeg, absAnsStr) {
+    let topStr = s1;
+    let botStr = s2;
+    let swappedNote = '';
+    if (op === '-' && isNeg) {
+      topStr = s2;
+      botStr = s1;
+      swappedNote = `<div style="color:#fda4af; font-size:0.82rem; margin-bottom:6px;">⚠️ 由於 ${s1} &lt; ${s2}，直式以 (${s2} － ${s1}) 計算差值，結果加上負號。</div>`;
+    }
+
+    const maxLen = Math.max(topStr.length, botStr.length, absAnsStr.length);
+    const padTop = topStr.padStart(maxLen, ' ').split('');
+    const padBot = botStr.padStart(maxLen, ' ').split('');
+    const padAns = absAnsStr.padStart(maxLen, ' ').split('');
+
+    let marks = new Array(maxLen).fill('');
+    let stepLogs = [];
+
+    if (op === '+') {
+      let carry = 0;
+      for (let i = maxLen - 1; i >= 0; i--) {
+        const d1 = padTop[i] === ' ' ? 0 : parseInt(padTop[i], base);
+        const d2 = padBot[i] === ' ' ? 0 : parseInt(padBot[i], base);
+        const cIn = carry;
+        const sum = d1 + d2 + cIn;
+        const rem = sum % base;
+        carry = Math.floor(sum / base);
+
+        if (carry > 0 && i - 1 >= 0) {
+          marks[i - 1] = `<span class="carry-badge">+1 進位</span>`;
+        }
+        const posIdx = maxLen - i;
+        if (d1 !== 0 || d2 !== 0 || cIn !== 0 || i === maxLen - 1) {
+          stepLogs.push(`第 ${posIdx} 位（由右數起）：${d1}${cIn ? ' + 進位1' : ''} + ${d2} = ${sum} ➔ 寫 <strong>${rem.toString(base).toUpperCase()}</strong>${carry ? `，向左<strong>進 1</strong>（滿 ${base} 進 1）` : ''}`);
+        }
+      }
+    } else {
+      let borrowTaken = new Array(maxLen).fill(false);
+      let borrowAdded = new Array(maxLen).fill(false);
+      let b = 0;
+      for (let i = maxLen - 1; i >= 0; i--) {
+        const raw1 = padTop[i] === ' ' ? 0 : parseInt(padTop[i], base);
+        const raw2 = padBot[i] === ' ' ? 0 : parseInt(padBot[i], base);
+        const taken = b;
+        if (taken > 0) borrowTaken[i] = true;
+
+        let cur1 = raw1 - taken;
+        let diff = cur1 - raw2;
+        if (diff < 0) {
+          diff += base;
+          b = 1;
+          borrowAdded[i] = true;
+        } else {
+          b = 0;
+        }
+
+        const posIdx = maxLen - i;
+        if (raw1 !== 0 || raw2 !== 0 || taken !== 0 || i === maxLen - 1) {
+          let desc = `第 ${posIdx} 位：${raw1}`;
+          if (taken) desc += ` (被借退1變 ${raw1 - 1})`;
+          if (borrowAdded[i]) desc += ` 不夠減 ${raw2}，向左<strong>借 1 當 ${base}</strong> ➔ (${cur1} + ${base}) - ${raw2} = <strong>${diff.toString(base).toUpperCase()}</strong>`;
+          else desc += ` - ${raw2} = <strong>${diff.toString(base).toUpperCase()}</strong>`;
+          stepLogs.push(desc);
+        }
+      }
+
+      for (let i = 0; i < maxLen; i++) {
+        let parts = [];
+        if (borrowTaken[i]) parts.push('退1');
+        if (borrowAdded[i]) parts.push(`+${base}`);
+        if (parts.length > 0) {
+          marks[i] = `<span class="borrow-badge">${parts.join(' ')}</span>`;
+        }
+      }
+    }
+
+    const markRowHtml = showCarryMarks
+      ? `<tr class="mark-row"><td></td>${marks.map(m => `<td>${m}</td>`).join('')}</tr>`
+      : '';
+
+    const topRowHtml = `<tr><td></td>${padTop.map(c => `<td>${c}</td>`).join('')}</tr>`;
+    const botRowHtml = `<tr class="subtrahend-row"><td style="color:#fbbf24;">${op === '+' ? '＋' : '－'}</td>${padBot.map(c => `<td>${c}</td>`).join('')}</tr>`;
+    const ansRowHtml = `<tr class="ans-row"><td>${isNeg ? '－' : ''}</td>${padAns.map(c => `<td>${c}</td>`).join('')}</tr>`;
+
+    return {
+      tableHtml: `
+        <div>
+          ${swappedNote}
+          <table class="v-calc-table">
+            ${markRowHtml}
+            ${topRowHtml}
+            ${botRowHtml}
+            ${ansRowHtml}
+          </table>
+        </div>
+      `,
+      logsHtml: stepLogs.map(l => `<li>${l}</li>`).join('')
+    };
+  }
+
+  function updateArithUI() {
+    const baseNameMap = { 2: 'BIN', 10: 'DEC', 16: 'HEX' };
+    const bTag = baseNameMap[arithBase];
+
+    document.getElementById('slot-num1').classList.toggle('active', activeSlot === 1);
+    document.getElementById('slot-num2').classList.toggle('active', activeSlot === 2);
+
+    document.getElementById('slot1-lbl').textContent = `第一數值 (${bTag})` + (activeSlot === 1 ? ' ✍️ 輸入中' : '');
+    document.getElementById('slot2-lbl').textContent = `第二數值 (${bTag})` + (activeSlot === 2 ? ' ✍️ 輸入中' : '');
+
+    document.getElementById('arith-val1').textContent = arithStr1;
+    document.getElementById('arith-val2').textContent = arithStr2;
+    document.getElementById('arith-op').textContent = arithOp === '+' ? '＋' : '－';
+
+    const panel = document.getElementById('arith-answer-panel');
+    if (!isAnswerShown) {
+      panel.innerHTML = `
+        <div style="color:#93c5fd; font-size:1.05rem; text-align:center; padding: 18px 0;">
+          👆 請用右側鍵盤或電腦鍵盤輸入兩個數值與加減號，再按 <strong>「＝ 計算並展示答案」(或按 Enter)</strong>！
+        </div>
+      `;
+      return;
+    }
+
+    const v1 = parseInt(arithStr1, arithBase) || 0;
+    const v2 = parseInt(arithStr2, arithBase) || 0;
+    const resDec = arithOp === '+' ? (v1 + v2) : (v1 - v2);
+    const isNegative = resDec < 0;
+    const absDec = Math.abs(resDec);
+
+    const absAnsStr = absDec.toString(arithBase).toUpperCase();
+    const ansStr = (isNegative ? '-' : '') + absAnsStr;
+    const ansBin = (isNegative ? '-' : '') + absDec.toString(2);
+    const ansHex = (isNegative ? '-' : '') + absDec.toString(16).toUpperCase();
+
+    const vData = buildVerticalMathTable(arithStr1, arithStr2, arithOp, arithBase, isNegative, absAnsStr);
+
+    const ruleHint = arithBase === 2
+      ? (arithOp === '+' ? '二進制加法：逢 2 進 1（1 + 1 = 10<sub>(2)</sub>）' : '二進制減法：借 1 當 2（10<sub>(2)</sub> - 1 = 1）')
+      : (arithBase === 16
+        ? (arithOp === '+' ? '十六進制加法：逢 16 進 1（滿 16 向左進 1）' : '十六進制減法：不夠減時向左借 1 當 16')
+        : '十進制標準加減：逢 10 進 1，借 1 當 10');
+
+    panel.innerHTML = `
+      <div class="arith-main-ans">
+        <div>
+          <div style="font-size:0.85rem; color:#93c5fd; font-weight:700;">✨ 橫式計算結果 (${arithBase} 進制)：</div>
+          <div style="font-size:1.25rem; margin-top:4px; font-family:monospace;">
+            ${arithStr1}<sub>(${arithBase})</sub> ${arithOp} ${arithStr2}<sub>(${arithBase})</sub> =
+          </div>
+        </div>
+        <div class="arith-ans-val">${ansStr}<sub style="font-size:1rem;">(${arithBase})</sub></div>
+      </div>
+
+      <div class="vertical-math-box">
+        ${vData.tableHtml}
+        <div style="flex:1; min-width:260px; font-family:'Segoe UI', sans-serif;">
+          <div style="color:#fcd34d; font-weight:700; font-size:0.95rem;">📌 ${ruleHint}（由右至左逐位拆解）：</div>
+          <ul class="step-log-list">${vData.logsHtml}</ul>
+          <div style="margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12); font-size:0.88rem; color:#cbd5e1;">
+            🔄 跨進制對照：DEC <strong>${resDec}<sub>(10)</sub></strong> ｜ BIN <strong>${ansBin}<sub>(2)</sub></strong> ｜ HEX <strong>${ansHex}<sub>(16)</sub></strong>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ================= 畫面 4：二補碼轉換器邏輯 =================
+  function selectTwosBits(bits) {
+    twosBits = bits;
+    document.getElementById('twos-bit-8').classList.toggle('active', bits === 8);
+    document.getElementById('twos-bit-4').classList.toggle('active', bits === 4);
+    updateTwosSamplesAndPrompt();
+    if (twosDir === 'dec2bin') {
+      document.getElementById('twos-raw-input').value = bits === 8 ? '-42' : '-5';
+    } else {
+      document.getElementById('twos-raw-input').value = bits === 8 ? '11010110' : '1011';
+    }
+    validateAndRenderTwos();
+  }
+
+  function selectTwosDir(dir) {
+    twosDir = dir;
+    document.getElementById('twos-dir-dec2bin').classList.toggle('active', dir === 'dec2bin');
+    document.getElementById('twos-dir-bin2dec').classList.toggle('active', dir === 'bin2dec');
+    updateTwosSamplesAndPrompt();
+    if (dir === 'dec2bin') {
+      document.getElementById('twos-raw-input').value = twosBits === 8 ? '-42' : '-5';
+    } else {
+      document.getElementById('twos-raw-input').value = twosBits === 8 ? '11010110' : '1011';
+    }
+    validateAndRenderTwos();
+  }
+
+  function updateTwosSamplesAndPrompt() {
+    const minVal = -Math.pow(2, twosBits - 1);
+    const maxVal = Math.pow(2, twosBits - 1) - 1;
+    const promptEl = document.getElementById('twos-prompt-title');
+    const sampleBox = document.getElementById('twos-sample-box');
+
+    let samples = [];
+    if (twosDir === 'dec2bin') {
+      promptEl.textContent = `請輸入十進制有號整數（範圍 ${minVal} ~ +${maxVal}）：`;
+      samples = twosBits === 8
+        ? ['-42', '-1', '-128', '+42', '0', '+127']
+        : ['-5', '-1', '-8', '+5', '0', '+7'];
+    } else {
+      promptEl.textContent = `請輸入 ${twosBits} 個位元的二補碼（只限 0 和 1）：`;
+      samples = twosBits === 8
+        ? ['11010110', '11111111', '10000000', '00101010', '01111111']
+        : ['1011', '1111', '1000', '0101', '0111'];
+    }
+
+    sampleBox.innerHTML = samples.map(s =>
+      `<button class="sample-chip" onclick="applyTwosSample('${s}')">${s}</button>`
+    ).join('');
+  }
+
+  function applyTwosSample(val) {
+    document.getElementById('twos-raw-input').value = val;
+    validateAndRenderTwos();
+  }
+
+  function renderBitBoxes(bitStr, cellClass) {
+    const bits = bitStr.split('');
+    const len = bits.length;
+    return `<div class="bit-boxes-row">` + bits.map((b, i) => {
+      const isMsb = i === 0;
+      const cls = isMsb ? `${cellClass} msb` : cellClass;
+      const label = isMsb ? `MSB(符號)` : `Bit ${len - 1 - i}`;
+      return `
+        <div class="bit-cell ${cls}">
+          <span class="b-idx">${label}</span>
+          <span class="b-val">${b}</span>
+        </div>
+      `;
+    }).join('') + `</div>`;
+  }
+
+  function validateAndRenderTwos() {
+    const raw = document.getElementById('twos-raw-input').value.trim();
+    const errEl = document.getElementById('twos-error');
+    const outEl = document.getElementById('twos-steps-output');
+    const minVal = -Math.pow(2, twosBits - 1);
+    const maxVal = Math.pow(2, twosBits - 1) - 1;
+
+    if (twosDir === 'dec2bin') {
+      if (!/^[+-]?[0-9]+$/.test(raw)) {
+        errEl.style.display = 'block';
+        errEl.textContent = '⚠️ 請輸入有效的十進制整數（可包含正負號 + 或 -）。';
+        outEl.innerHTML = `<div class="formula-box">👈 請先在左側輸入有效的十進制整數。</div>`;
+        return;
+      }
+      const n = parseInt(raw, 10);
+      if (n < minVal || n > maxVal) {
+        errEl.style.display = 'block';
+        errEl.innerHTML = `⚠️ <strong>溢位錯誤 (Overflow)！</strong> ${twosBits}-bit 二補碼只能表示 <strong>${minVal} 至 +${maxVal}</strong> 之間的整數，無法表示 ${n}。`;
+        outEl.innerHTML = `<div class="formula-box">⚠️ 數值超出 ${twosBits}-bit 二補碼可表示範圍（${minVal} ~ +${maxVal}），請調整數值或切換至更高位元。</div>`;
+        return;
+      }
+      errEl.style.display = 'none';
+      renderDecToTwosSteps(n, twosBits);
+    } else {
+      if (!/^[01]+$/.test(raw) || raw.length !== twosBits) {
+        errEl.style.display = 'block';
+        errEl.textContent = `⚠️ 請輸入剛好 ${twosBits} 個位元的二進制數碼（只限 0 和 1，目前長度：${raw.length}）。`;
+        outEl.innerHTML = `<div class="formula-box">👈 請輸入剛好 ${twosBits} 個位元的 0 與 1 組合。</div>`;
+        return;
+      }
+      errEl.style.display = 'none';
+      renderTwosToDecSteps(raw, twosBits);
+    }
+  }
+
+  function renderDecToTwosSteps(n, bits) {
+    const outEl = document.getElementById('twos-steps-output');
+    const absVal = Math.abs(n);
+
+    const minVal = -Math.pow(2, bits - 1);
+    const magBin = (n === minVal)
+      ? '1' + '0'.repeat(bits - 1)
+      : absVal.toString(2).padStart(bits, '0');
+
+    const onesBin = magBin.split('').map(b => b === '0' ? '1' : '0').join('');
+    const twosInt = (n >= 0) ? n : (Math.pow(2, bits) + n);
+    const twosBin = twosInt.toString(2).padStart(bits, '0');
+
+    if (n >= 0) {
+      outEl.innerHTML = `
+        <div class="formula-box">
+          <strong>📌 正數與 0 的二補碼原則：</strong><br>
+          因為輸入數值 <strong>${n} &ge; 0</strong>（非負數），最高有效位元（MSB 符號位）必為 <strong>0</strong>。<br>
+          正數與 0 的<strong>「原碼」、「一補碼」與「二補碼」完全相同</strong>，無需進行位元反轉與加 1！
+        </div>
+
+        <div class="twos-step-card">
+          <div class="twos-step-header">
+            <span class="twos-step-title">步驟 1：將 ${n} 轉為 ${bits}-bit 二進制（不足位元在左方補 0）</span>
+            <span style="color:var(--success); font-weight:700;">MSB = 0 代表正數/零</span>
+          </div>
+          ${renderBitBoxes(twosBin, 'final-bit')}
+        </div>
+
+        <div class="final-answer-banner">
+          <span>${n}<sub>(10)</sub> 的 ${bits}-bit 二補碼表示：</span>
+          <span class="highlight-ans">${twosBin}<sub>(2's)</sub></span>
+        </div>
+      `;
+    } else {
+      outEl.innerHTML = `
+        <div class="formula-box">
+          <strong>📌 負數轉二補碼三步曲（原碼 ➔ 一補碼 ➔ 二補碼）：</strong><br>
+          因為輸入數值 <strong>${n} &lt; 0</strong>（負數），我們先求出其絕對值 <strong>|+${absVal}|</strong> 的 ${bits}-bit 二進制，接著進行<strong>「逐位反轉（0 變 1、1 變 0）」得出一補碼（1's Complement）</strong>，最後<strong>「加 1」得出二補碼（2's Complement）</strong>。
+        </div>
+
+        <!-- Step 1: 絕對值原碼 -->
+        <div class="twos-step-card">
+          <div class="twos-step-header">
+            <span class="twos-step-title">STEP A（絕對值二進制）：先將 |${n}| = ${absVal} 轉為 ${bits}-bit 二進制</span>
+            <span style="font-family:monospace; font-weight:700; color:var(--primary);">${magBin}<sub>(2)</sub></span>
+          </div>
+          <p style="margin:0 0 6px 0; font-size:0.9rem; color:var(--muted);">將正整數 ${absVal} 以短除法轉為二進制，並在左方補 0 填滿 ${bits} 個位元：</p>
+          ${renderBitBoxes(magBin, '')}
+        </div>
+
+        <!-- Step 2: 一補碼 (1's Complement) -->
+        <div class="twos-step-card" style="border-color:#c4b5fd; background:#faf5ff;">
+          <div class="twos-step-header">
+            <span class="twos-step-title" style="color:var(--secondary);">STEP B（求一補碼 1's Complement）：將所有位元反轉（0 ➔ 1，1 ➔ 0）</span>
+            <span style="font-family:monospace; font-weight:700; color:var(--secondary);">${onesBin}<sub>(1's)</sub></span>
+          </div>
+          <p style="margin:0 0 6px 0; font-size:0.9rem; color:var(--muted);">把上方每一個 Bit 顛倒（Bitwise NOT），得出 <strong>一補碼</strong>：</p>
+          ${renderBitBoxes(onesBin, 'inverted')}
+        </div>
+
+        <!-- Step 3: 二補碼 (2's Complement) -->
+        <div class="twos-step-card" style="border-color:#86efac; background:#f0fdf4;">
+          <div class="twos-step-header">
+            <span class="twos-step-title" style="color:var(--success);">STEP C（求二補碼 2's Complement）：將一補碼「加 1」</span>
+            <span style="font-family:monospace; font-weight:700; color:var(--success);">${onesBin} + 1 = ${twosBin}<sub>(2's)</sub></span>
+          </div>
+          <p style="margin:0 0 6px 0; font-size:0.9rem; color:var(--muted);">在一補碼最右方（LSB）加上 1（逢 2 進 1），最高有效位元 MSB 為 <strong>1</strong> 代表負數：</p>
+          ${renderBitBoxes(twosBin, 'final-bit')}
+        </div>
+
+        <div class="final-answer-banner">
+          <span>${n}<sub>(10)</sub> 的 ${bits}-bit 二補碼結果：</span>
+          <span class="highlight-ans">${twosBin}<sub>(2's)</sub></span>
+        </div>
+      `;
+    }
+  }
+
+  function renderTwosToDecSteps(binStr, bits) {
+    const outEl = document.getElementById('twos-steps-output');
+    const isNeg = binStr[0] === '1';
+
+    const digits = binStr.split('');
+    let weightTerms = [];
+    let totalDec = 0;
+    digits.forEach((d, i) => {
+      const p = bits - 1 - i;
+      const w = (i === 0) ? -Math.pow(2, p) : Math.pow(2, p);
+      const val = parseInt(d, 10) * w;
+      totalDec += val;
+      weightTerms.push(`(${d} × ${w})`);
+    });
+
+    if (!isNeg) {
+      outEl.innerHTML = `
+        <div class="formula-box">
+          <strong>📌 判斷正負號（看最左邊 MSB 符號位）：</strong><br>
+          二補碼 <strong>${binStr}</strong> 的最高有效位元 <strong>MSB = 0</strong>，代表這是一個<strong>正數或 0</strong>！直接按一般二進制權重展開相加即可。
+        </div>
+
+        <div class="twos-step-card">
+          <div class="twos-step-header">
+            <span class="twos-step-title">位元檢視與權重展開：</span>
+          </div>
+          ${renderBitBoxes(binStr, 'final-bit')}
+          <p style="font-size:1.05rem; margin-top:12px;"><strong>展開算式：</strong> ${weightTerms.join(' + ')} = <strong>+${totalDec}</strong></p>
+        </div>
+
+        <div class="final-answer-banner">
+          <span>${binStr}<sub>(2's)</sub> 轉回十進制整數：</span>
+          <span class="highlight-ans">+${totalDec}<sub>(10)</sub></span>
+        </div>
+      `;
+    } else {
+      const rawInt = parseInt(binStr, 2);
+      const onesInt = rawInt - 1;
+      const onesBin = onesInt.toString(2).padStart(bits, '0');
+      const magBin = onesBin.split('').map(b => b === '0' ? '1' : '0').join('');
+      const absVal = Math.abs(totalDec);
+
+      outEl.innerHTML = `
+        <div class="formula-box">
+          <strong>📌 判斷正負號（看最左邊 MSB 符號位）：</strong><br>
+          二補碼 <strong>${binStr}</strong> 的最高有效位元 <strong>MSB = 1</strong>，代表這是一個<strong>負數（Negative）</strong>！以下提供兩種常考還原方法：
+        </div>
+
+        <!-- 方法一：一補碼逆推法 -->
+        <div class="twos-step-card" style="border-color:#c4b5fd; background:#faf5ff;">
+          <div class="twos-step-header">
+            <span class="twos-step-title" style="color:var(--secondary);">方法一：由二補碼 ➔ 一補碼 ➔ 原碼逆推法</span>
+          </div>
+          <ol style="margin:6px 0; padding-left:20px; line-height:1.7;">
+            <li><strong>先減 1 還原為「一補碼 (1's Complement)」：</strong> <code>${binStr} - 1 = <strong>${onesBin}</strong><sub>(1's)</sub></code></li>
+            <li><strong>將一補碼逐位反轉（0 ⟷ 1）還原為絕對值二進制：</strong> <code><strong>${magBin}</strong><sub>(2)</sub></code> = 十進制 <strong>${absVal}</strong></li>
+            <li><strong>加上負號：</strong> 因為 MSB 為 1，最終數值為 <strong>-${absVal}<sub>(10)</sub></strong></li>
+          </ol>
+        </div>
+
+        <!-- 方法二：MSB 負權重展開法 -->
+        <div class="twos-step-card">
+          <div class="twos-step-header">
+            <span class="twos-step-title">方法二：MSB 負權重直接展開法（最左位權重為 -2<sup>${bits - 1}</sup> = -${Math.pow(2, bits - 1)}）</span>
+          </div>
+          ${renderBitBoxes(binStr, 'msb')}
+          <p style="font-size:1rem; margin:10px 0 0 0;">
+            <strong>展開算式：</strong> ${weightTerms.join(' + ')} = <strong>${totalDec}<sub>(10)</sub></strong>
+          </p>
+        </div>
+
+        <div class="final-answer-banner">
+          <span>${binStr}<sub>(2's)</sub> 轉回十進制有號整數：</span>
+          <span class="highlight-ans">${totalDec}<sub>(10)</sub></span>
+        </div>
+      `;
+    }
+  }
+</script>
+</body>
+</html>
